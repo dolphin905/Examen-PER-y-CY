@@ -5,6 +5,7 @@ const FUENTE_IA = "preguntas-generadas-por-ia";
 const RUTA_DATOS = window.RUTA_DATOS || "../salida/";
 const RUTA_SIMULADOR = window.RUTA_SIMULADOR || "../simulador/index.html";
 const RUTA_SIMULADOR_PER = window.RUTA_SIMULADOR_PER || "../simulador-per/index.html";
+const RUTA_SIMULADOR_PY = window.RUTA_SIMULADOR_PY || "../simulador-py/index.html";
 
 // Materias de cada titulacion (en el orden del examen) y nº de preguntas de cada una
 // en el examen oficial. El tercer valor (opcional) es el minimo de aciertos de esa materia.
@@ -381,10 +382,10 @@ function pintaFuentes() {
   });
 }
 
-// Enlaces a los simuladores dentro de las tarjetas de titulación (PER y PY: carta; CY: astronómico)
+// Enlaces a los simuladores dentro de las tarjetas de titulación (PER y PY: mesa de cartas de cada uno; CY: astronómico)
 function pintaSimuladores() {
   document.querySelectorAll(".sim-link").forEach(a => {
-    a.href = a.dataset.sim === "cy" ? RUTA_SIMULADOR : RUTA_SIMULADOR_PER;
+    a.href = a.dataset.sim === "cy" ? RUTA_SIMULADOR : a.dataset.sim === "py" ? RUTA_SIMULADOR_PY : RUTA_SIMULADOR_PER;
   });
 }
 
@@ -867,7 +868,13 @@ function enlaceSimuladorPER(q) {
   else if (hay(/declinaci[oó]n magn|desv[ií]o|correcci[oó]n total|\bct\b|norte magn[eé]tico|cuadrantal|rumbo de aguja|aguja n[aá]utica/)) destino = "aguja";
   else if (hay(/latitud|longitud|coordenadas|apartamiento|milla/)) destino = "carta-medir";
   else if (!teoria) destino = "carta-situacion";
-  return destino ? `${RUTA_SIMULADOR_PER}#${destino}` : "";
+  if (q.titulacion === "PER") {
+    // El simulador de PER no tiene corriente, derrotas ni mareas a una hora: se lleva a lo más parecido de su temario
+    const equivalente = {"carta-corriente": "carta-estima", "derrota": "", "mareas-altura": "mareas-extremo", "mareas-hora": "mareas-extremo"};
+    if (destino in equivalente) destino = equivalente[destino];
+  }
+  const ruta = q.titulacion === "PY" ? RUTA_SIMULADOR_PY : RUTA_SIMULADOR_PER;
+  return destino ? `${ruta}#${destino}` : "";
 }
 function enlaceSimulador(q) {
   if (MATERIAS_CARTA[q.titulacion] && MATERIAS_CARTA[q.titulacion].includes(q.materia)) return enlaceSimuladorPER(q);

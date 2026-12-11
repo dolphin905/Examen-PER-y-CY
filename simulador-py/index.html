@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es" data-tit="PY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mesa de cartas · Patrón de Yate</title>
+<meta name="description" content="Simulador de carta del Estrecho para el examen de Patrón de Yate: situación, rumbos con viento y corriente, estima, mareas, corrección total y derrotas loxodrómicas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../simulador-carta/carta.css">
+<style>:root{box-sizing:border-box}body{margin:0;padding:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html" style="color:var(--mute);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap">← Volver al test</a><h1>Mesa de cartas · PY</h1>
+    <nav class="tabs" role="tablist" aria-label="Mesas de trabajo">
+      <button role="tab" data-tab="carta" aria-selected="true">Carta del Estrecho</button>
+      <button role="tab" data-tab="mareas" aria-selected="false">Mareas</button>
+      <button role="tab" data-tab="aguja" aria-selected="false">Aguja · Ct</button>
+      <button role="tab" data-tab="derrota" aria-selected="false">Derrotas</button>
+    </nav>
+  </header>
+
+  <!-- ============ CARTA ============ -->
+  <section class="tab" id="tab-carta">
+    <div class="view" id="k-view">
+      <canvas id="k-cv" aria-label="Carta del Estrecho de Gibraltar con los faros, la rosa y las líneas del ejercicio"></canvas>
+      <div class="zoom"><button id="k-mas" type="button" aria-label="Acercar">+</button><button id="k-menos" type="button" aria-label="Alejar">−</button><button id="k-fit" type="button" aria-label="Ver toda la carta">⤢</button><button id="k-regla" type="button" aria-label="Poner o quitar la regla" aria-pressed="false" title="Regla"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="6" width="15" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 6v3M7 6v2M10 6v3M13 6v2" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
+      <div class="readout" id="k-read">36° 00,0′ N · 005° 45,0′ W</div>
+      <div class="hint" id="k-hint">Arrastra: mover · rueda: acercar · toca: medir</div>
+    </div>
+    <aside class="panel">
+      <section>
+        <h3>¿Qué ejercicio estás haciendo?</h3>
+        <select id="k-mode" style="width:100%">
+          <option value="situacion">Situación por demoras, distancias, enfilaciones o marcaciones</option>
+          <option value="rumbo">Rumbo a un punto o para pasar a X millas de un faro</option>
+          <option value="estima">Situación estimada (con viento y corriente)</option>
+          <option value="corriente">Calcular la corriente (Rc e Ihc)</option>
+          <option value="medir">Coordenadas, distancia y rumbo entre dos puntos</option>
+        </select>
+      </section>
+      <section id="k-aguja">
+        <h3>Corrección total de la aguja</h3>
+        <div class="grid">
+          <div class="f"><label for="k-ctm">Se conoce</label><select id="k-ctm"><option value="ct">la Ct directamente</option><option value="dm">la dm y el desvío</option></select></div>
+          <div class="f" id="k-ctbox"><label for="k-ct">Ct</label><div class="row"><input id="k-ct" class="n" type="text" inputmode="decimal"><i>° (+ NE, − NW)</i></div></div>
+          <div id="k-dmbox" class="grid" hidden>
+            <div class="f"><span class="l">dm de la carta</span><div class="row"><input id="k-dm" class="n" type="text" aria-label="Declinación magnética en grados y minutos"><i>° ′</i><select id="k-dms" aria-label="Sentido de la declinación"><option value="-1">W (NW)</option><option value="1">E (NE)</option></select></div></div>
+            <div class="f"><span class="l">Año y variación</span><div class="row"><input id="k-dmy" class="s" type="text" inputmode="numeric" aria-label="Año de la carta" style="width:58px"><input id="k-dmv" class="s" type="text" inputmode="decimal" aria-label="Variación anual en minutos"><i>′/año</i><select id="k-dmvs" aria-label="Sentido de la variación"><option value="1">al E</option><option value="-1">al W</option></select></div></div>
+            <div class="f"><label for="k-dmy1">Año actual</label><input id="k-dmy1" class="s" type="text" inputmode="numeric" style="width:58px"></div>
+            <div class="f"><label for="k-des">Desvío (Δ)</label><div class="row"><input id="k-des" class="n" type="text" inputmode="decimal"><i>° (+ NE, − NW)</i></div></div>
+          </div>
+          <p class="note" id="k-ctnote"></p>
+        </div>
+      </section>
+      <section id="k-form"></section>
+      <section><h3>Resultados</h3><dl class="rows" id="k-res"></dl></section>
+      <section><h3>Cálculo paso a paso</h3><div class="calc" id="k-calc"></div></section>
+      <details id="k-mia"><summary>Usar mi propia carta (imagen)</summary>
+        <div class="grid" style="margin-top:8px">
+          <p class="note">Si tienes la carta del Estrecho escaneada o en imagen, puedes ponerla de fondo. Se queda en tu navegador: no se sube a ningún sitio.</p>
+          <div class="row"><input id="k-img" type="file" accept="image/*" aria-label="Imagen de la carta"></div>
+          <div class="row"><button type="button" id="k-cal" disabled>Calibrar</button><button type="button" id="k-quita" disabled>Quitar la imagen</button></div>
+          <label class="row" style="font-size:13px"><input type="checkbox" id="k-mios" checked> Dibujar también los faros del simulador</label>
+          <p class="note" id="k-calt"></p>
+        </div>
+      </details>
+      <p class="note">Carta dibujada para el simulador a partir de la costa de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) y de las posiciones de los faros de la carta de enseñanza del Estrecho. Sirve para practicar; en el examen se trabaja sobre la carta de papel.</p>
+    </aside>
+  </section>
+
+  <!-- ============ MAREAS ============ -->
+  <section class="tab" id="tab-mareas" hidden>
+    <div class="view flat" id="m-view"><canvas id="m-cv" aria-label="Curva de marea y columna de agua con la sonda en el momento"></canvas></div>
+    <aside class="panel">
+      <section>
+        <h3>¿Qué te piden?</h3>
+        <select id="m-mode" style="width:100%">
+          <option value="altura">La sonda (o la altura de la marea) a una hora</option>
+          <option value="hora">La hora a la que habrá una sonda o una altura</option>
+          <option value="extremo">La sonda en una pleamar o una bajamar</option>
+        </select>
+      </section>
+      <section>
+        <h3>Datos del Anuario de Mareas</h3>
+        <div class="grid">
+          <div class="f" id="m-rowb"><span class="l">Bajamar</span><div class="row"><input id="m-tb" class="t" type="text" aria-label="Hora de la bajamar"><input id="m-hb" class="n" type="text" inputmode="decimal" aria-label="Altura de la bajamar"><i>m</i></div></div>
+          <div class="f" id="m-rowp"><span class="l">Pleamar</span><div class="row"><input id="m-tp" class="t" type="text" aria-label="Hora de la pleamar"><input id="m-hp" class="n" type="text" inputmode="decimal" aria-label="Altura de la pleamar"><i>m</i></div></div>
+          <p class="note">Escribe las dos mareas consecutivas que rodean la hora del ejercicio, con la misma hora que use el enunciado (UT, oficial o reloj de bitácora).</p>
+        </div>
+      </section>
+      <section>
+        <h3>Datos del ejercicio</h3>
+        <div class="grid">
+          <div class="f" id="m-tbox"><label for="m-t">Hora pedida</label><input id="m-t" class="t" type="text"></div>
+          <div class="f" id="m-qbox" hidden><label for="m-q">Sonda buscada</label><div class="row"><input id="m-q" class="n" type="text" inputmode="decimal"><i>m (sonda del momento)</i></div></div>
+          <div class="f" id="m-ebox" hidden><label for="m-e">Extremo</label><select id="m-e"><option value="p">Pleamar</option><option value="b">Bajamar</option></select></div>
+          <div class="f"><label for="m-sc">Sonda de la carta</label><div class="row"><input id="m-sc" class="n" type="text" inputmode="decimal"><i>m</i></div></div>
+          <div class="f"><label for="m-p">Presión</label><div class="row"><input id="m-p" class="n" type="text" inputmode="decimal"><i>hPa (vacío: no se corrige)</i></div></div>
+          <div class="f"><label for="m-cal">Calado</label><div class="row"><input id="m-cal" class="n" type="text" inputmode="decimal"><i>m (opcional)</i></div></div>
+        </div>
+      </section>
+      <section><h3>Resultados</h3><dl class="rows" id="m-res"></dl></section>
+      <section><h3>Cálculo paso a paso</h3><div class="calc" id="m-calc"></div></section>
+    </aside>
+  </section>
+
+  <!-- ============ AGUJA ============ -->
+  <section class="tab" id="tab-aguja" hidden>
+    <div class="view flat" id="a-view"><canvas id="a-cv" aria-label="Rosa con el norte verdadero, el magnético y el de aguja"></canvas>
+      <div class="cap"><span><b style="color:var(--chartink)">Nv</b> norte verdadero · <b style="color:var(--lop1)">Nm</b> norte magnético · <b style="color:var(--mag)">Na</b> norte de aguja</span><span id="a-cap"></span></div></div>
+    <aside class="panel">
+      <section>
+        <h3>Declinación magnética de la carta</h3>
+        <div class="grid">
+          <div class="f"><span class="l">dm</span><div class="row"><input id="a-dm" class="n" type="text" inputmode="decimal" aria-label="Declinación en grados"><i>°</i><select id="a-dms" aria-label="Sentido"><option value="-1">W (NW)</option><option value="1">E (NE)</option></select></div></div>
+          <div class="f"><span class="l">Año y variación</span><div class="row"><input id="a-y0" class="s" type="text" inputmode="numeric" aria-label="Año de la carta" style="width:58px"><input id="a-va" class="s" type="text" inputmode="decimal" aria-label="Variación anual en minutos"><i>′/año</i><select id="a-vas" aria-label="Sentido de la variación"><option value="1">al E</option><option value="-1">al W</option></select></div></div>
+          <div class="f"><label for="a-y1">Año actual</label><input id="a-y1" class="s" type="text" inputmode="numeric" style="width:58px"></div>
+          <p class="note">En la rosa de la carta del Estrecho pone «2° 50′ W 2005 (7′ E)»: 2° 50′ al W en 2005, y cada año se desplaza 7′ hacia el E.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Desvío y rumbos</h3>
+        <div class="grid">
+          <div class="f"><label for="a-des">Desvío (Δ)</label><div class="row"><input id="a-des" class="n" type="text" inputmode="decimal"><i>° (+ NE, − NW)</i></div></div>
+          <div class="f"><label for="a-ra">Rumbo de aguja</label><div class="row"><input id="a-ra" class="n" type="text" inputmode="decimal"><i>° (o deja vacío)</i></div></div>
+          <div class="f"><label for="a-rv">Rumbo verdadero</label><div class="row"><input id="a-rv" class="n" type="text" inputmode="decimal"><i>° (si buscas el Ra)</i></div></div>
+          <div class="f"><label for="a-cu">Rumbo cuadrantal</label><div class="row"><input id="a-cu" type="text" style="width:110px" placeholder="N 80 W"><i>→ circular</i></div></div>
+        </div>
+      </section>
+      <section><h3>Resultados</h3><dl class="rows" id="a-res"></dl></section>
+      <section><h3>Cálculo paso a paso</h3><div class="calc" id="a-calc"></div></section>
+    </aside>
+  </section>
+
+  <!-- ============ DERROTAS ============ -->
+  <section class="tab" id="tab-derrota" hidden>
+    <div class="view flat" id="d-view"><canvas id="d-cv" aria-label="Carta Mercator con la derrota loxodrómica y la ortodrómica"></canvas>
+      <div class="cap"><span><b style="color:var(--est)">Loxodrómica</b>: rumbo constante, recta en la carta Mercator · <b style="color:var(--mag)">Ortodrómica</b>: arco de círculo máximo, el camino más corto</span></div></div>
+    <aside class="panel">
+      <section>
+        <h3>¿Qué ejercicio estás haciendo?</h3>
+        <select id="d-mode" style="width:100%">
+          <option value="ab">Rumbo y distancia entre dos puntos</option>
+          <option value="estima">Situación de llegada (rumbo y distancia)</option>
+        </select>
+      </section>
+      <section>
+        <h3>Punto A (salida)</h3>
+        <div class="coord" id="d-a"></div>
+      </section>
+      <section id="d-bbox">
+        <h3>Punto B (llegada)</h3>
+        <div class="coord" id="d-b"></div>
+      </section>
+      <section id="d-ebox" hidden>
+        <h3>Rumbo y distancia</h3>
+        <div class="grid">
+          <div class="f"><label for="d-r">Rumbo verdadero</label><div class="row"><input id="d-r" class="n" type="text" inputmode="decimal"><i>°</i></div></div>
+          <div class="f"><label for="d-dist">Distancia</label><div class="row"><input id="d-dist" class="n" type="text" inputmode="decimal"><i>millas</i></div></div>
+        </div>
+      </section>
+      <section><h3>Resultados</h3><dl class="rows" id="d-res"></dl></section>
+      <section><h3>Cálculo paso a paso</h3><div class="calc" id="d-calc"></div></section>
+    </aside>
+  </section>
+</div>
+
+<script src="../simulador-carta/costa.js"></script>
+<script src="../simulador-carta/carta.js"></script>
+</body>
+</html>
