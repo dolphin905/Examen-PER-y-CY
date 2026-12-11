@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mesa de cartas · Patrón de Yate</title>
-<meta name="description" content="Simulador de carta del Estrecho para el examen de Patrón de Yate: situación, rumbos con viento y corriente, estima, mareas, corrección total y derrotas loxodrómicas.">
+<meta name="description" content="Simulador de carta del Estrecho para el examen de Patrón de Yate: situación, rumbos con viento y corriente, estima, mareas, corrección total y navegación loxodrómica.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../simulador-carta/carta.css">
 <style>:root{box-sizing:border-box}body{margin:0;padding:0}[hidden]{display:none!important}</style>
@@ -17,7 +17,7 @@
       <button role="tab" data-tab="carta" aria-selected="true">Carta del Estrecho</button>
       <button role="tab" data-tab="mareas" aria-selected="false">Mareas</button>
       <button role="tab" data-tab="aguja" aria-selected="false">Aguja · Ct</button>
-      <button role="tab" data-tab="derrota" aria-selected="false">Derrotas</button>
+      <button role="tab" data-tab="derrota" aria-selected="false">Loxodrómica</button>
     </nav>
   </header>
 
@@ -134,32 +134,38 @@
     </aside>
   </section>
 
-  <!-- ============ DERROTAS ============ -->
+  <!-- ============ NAVEGACIÓN LOXODRÓMICA ============ -->
   <section class="tab" id="tab-derrota" hidden>
-    <div class="view flat" id="d-view"><canvas id="d-cv" aria-label="Carta Mercator con la derrota loxodrómica y la ortodrómica"></canvas>
-      <div class="cap"><span><b style="color:var(--est)">Loxodrómica</b>: rumbo constante, recta en la carta Mercator · <b style="color:var(--mag)">Ortodrómica</b>: arco de círculo máximo, el camino más corto</span></div></div>
+    <div class="view flat" id="d-view"><canvas id="d-cv" aria-label="Carta Mercator con la derrota loxodrómica"></canvas>
+      <div class="cap"><span><b style="color:var(--est)">Loxodrómica</b>: se navega a rumbo constante; en la carta Mercator es una recta. Estos ejercicios se resuelven sin carta, por estima con la latitud media.</span></div></div>
     <aside class="panel">
       <section>
         <h3>¿Qué ejercicio estás haciendo?</h3>
         <select id="d-mode" style="width:100%">
-          <option value="ab">Rumbo y distancia entre dos puntos</option>
-          <option value="estima">Situación de llegada (rumbo y distancia)</option>
+          <option value="ab">Rumbo y distancia directa entre dos puntos</option>
+          <option value="estima">Situación de llegada (uno o varios rumbos)</option>
         </select>
       </section>
       <section>
-        <h3>Punto A (salida)</h3>
+        <h3>Situación de salida</h3>
         <div class="coord" id="d-a"></div>
       </section>
       <section id="d-bbox">
-        <h3>Punto B (llegada)</h3>
+        <h3>Situación de llegada</h3>
         <div class="coord" id="d-b"></div>
+        <details style="margin-top:10px"><summary>Velocidad, corriente y hora de salida (opcional)</summary>
+          <div class="grid" style="margin-top:8px">
+            <div class="f"><label for="d-v">Velocidad</label><div class="row"><input id="d-v" class="n" type="text" inputmode="decimal"><i>nudos</i></div></div>
+            <div class="f"><label for="d-rc">Corriente</label><div class="row"><i>Rc</i><input id="d-rc" type="text" style="width:70px" aria-label="Rumbo de la corriente"><i>· Ihc</i><input id="d-ic" class="s" type="text" inputmode="decimal" aria-label="Intensidad horaria de la corriente"><i>nudos</i></div></div>
+            <div class="f"><label for="d-hs">Hora de salida</label><input id="d-hs" class="t" type="text" placeholder="10:00"></div>
+            <p class="note">Con corriente, el rumbo directo es el rumbo efectivo (Re) y se calcula el rumbo verdadero a gobernar y la velocidad efectiva. La corriente se da hacia donde va (N = 0°).</p>
+          </div>
+        </details>
       </section>
       <section id="d-ebox" hidden>
-        <h3>Rumbo y distancia</h3>
-        <div class="grid">
-          <div class="f"><label for="d-r">Rumbo verdadero</label><div class="row"><input id="d-r" class="n" type="text" inputmode="decimal"><i>°</i></div></div>
-          <div class="f"><label for="d-dist">Distancia</label><div class="row"><input id="d-dist" class="n" type="text" inputmode="decimal"><i>millas</i></div></div>
-        </div>
+        <h3>Rumbos navegados</h3>
+        <div class="grid" id="d-legs"></div>
+        <p class="note">Rumbo circular («237») o cuadrantal («S 57 W»). Si se navega a varios rumbos seguidos, se calcula un tramo detrás de otro.</p>
       </section>
       <section><h3>Resultados</h3><dl class="rows" id="d-res"></dl></section>
       <section><h3>Cálculo paso a paso</h3><div class="calc" id="d-calc"></div></section>

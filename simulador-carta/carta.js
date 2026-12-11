@@ -596,56 +596,72 @@ function drawA(R){
   $('a-cap').textContent=(R.ct>=0?'Ct al NE: lo verdadero es mayor que lo de aguja.':'Ct al NW: lo verdadero es menor que lo de aguja.')+(k>1?' Los ángulos entre los nortes están dibujados al triple.':'');
 }
 
-/* ---------------- DERROTAS ---------------- */
-const DS={mode:'ab',a:{lat:36,lon:-7},b:{lat:35+52.3/60,lon:-(8+2.4/60)},r:'239',dist:'125'};
+/* ---------------- NAVEGACIÓN LOXODRÓMICA (PY) ---------------- */
+// Se calcula como en el examen: por estima con la latitud media (apartamiento A = ΔL · cos lm) y, si hay varios rumbos, tramo a tramo.
+const DS={mode:'ab',a:{lat:36,lon:-7},b:{lat:35+52.3/60,lon:-(8+2.4/60)},
+  legs:[{r:'239',d:'125'},{r:'',d:''},{r:'',d:''},{r:'',d:''}],v:'',rc:'',ic:'',hs:''};
 function coordUI(id,P){const el=$(id),la=Math.abs(P.lat),lo=Math.abs(P.lon);
   el.innerHTML='<input class="s" data-k="lag" type="text" inputmode="numeric" aria-label="Grados de latitud" value="'+Math.floor(la)+'"><i>°</i><input class="n" data-k="lam" type="text" inputmode="decimal" aria-label="Minutos de latitud" value="'+f1((la-Math.floor(la))*60)+'"><i>′</i><select data-k="las" aria-label="N o S"><option>N</option><option'+(P.lat<0?' selected':'')+'>S</option></select>'+
     '<span style="width:8px"></span><input class="s" data-k="log" type="text" inputmode="numeric" aria-label="Grados de longitud" value="'+Math.floor(lo)+'"><i>°</i><input class="n" data-k="lom" type="text" inputmode="decimal" aria-label="Minutos de longitud" value="'+f1((lo-Math.floor(lo))*60)+'"><i>′</i><select data-k="los" aria-label="E o W"><option'+(P.lon<0?' selected':'')+'>W</option><option'+(P.lon>=0?' selected':'')+'>E</option></select>';
   const q=k=>el.querySelector('[data-k="'+k+'"]');
   el.addEventListener('input',()=>{const a=(num(q('lag').value)||0)+(num(q('lam').value)||0)/60,b=(num(q('log').value)||0)+(num(q('lom').value)||0)/60;P.lat=q('las').value==='S'?-a:a;P.lon=q('los').value==='W'?-b:b;refresh()});
   el.addEventListener('change',()=>el.dispatchEvent(new Event('input')))}
-function calcD(){const a=DS.a,R={res:[],calc:''};const mp=l=>Math.log(Math.tan(Math.PI/4+l*D/2))/D*60;let b;
-  if(DS.mode==='estima'){const r=parseAng(DS.r),d=num(DS.dist);if(!isFinite(r)||!isFinite(d))return R;
-    const dl=d*cos(r)/60,lb=a.lat+dl,dpsi=mp(lb)-mp(a.lat),q=Math.abs(dl)>1e-9?(dl*60)/dpsi:cos(a.lat),dL=Math.abs(cos(r))<1e-9?d*sin(r)/cos(a.lat):tan(r)*dpsi;
-    b={lat:lb,lon:a.lon+dL/60};const lm=(a.lat+lb)/2,ap=d*sin(r);
-    R.calc='<p class="fm">Δl = D · cos R = '+f1(d)+' × '+cos(r).toFixed(4).replace('.',',')+' = '+f1(dl*60)+'′</p><p class="fm">A = D · sen R = '+f1(ap)+' millas</p>'+
-      '<p class="fm">Con latitudes aumentadas: ΔL = Δφ · tg R = '+f1(dpsi)+' × '+tan(r).toFixed(4).replace('.',',')+' = '+f1(dL)+'′</p><p class="fm">(con la latitud media saldría ΔL = A / cos lm = '+f1(ap/cos(lm))+'′)</p><p class="r">Llegada: '+latS(b.lat)+' · '+lonS(b.lon)+'</p>';
-    R.res.push(['Situación de llegada',latS(b.lat)+'<br>'+lonS(b.lon),css('--fix')])}
-  else b=DS.b;
-  const dL=(b.lon-a.lon)*60,dl=(b.lat-a.lat)*60,dpsi=mp(b.lat)-mp(a.lat),q=Math.abs(dl)>1e-9?dl/dpsi:cos(a.lat),Rl=mod(Math.atan2(dL,dpsi)/D,360),Dl=Math.hypot(dl,q*dL);
-  const lm=(a.lat+b.lat)/2,Rlm=mod(Math.atan2(dL*cos(lm),dl)/D,360),Dlm=Math.hypot(dl,dL*cos(lm));
-  const cosD=sin(a.lat)*sin(b.lat)+cos(a.lat)*cos(b.lat)*cos(dL/60),Do=Math.acos(cl(cosD,-1,1))/D*60;
-  const Ri=mod(Math.atan2(sin(dL/60)*cos(b.lat),cos(a.lat)*sin(b.lat)-sin(a.lat)*cos(b.lat)*cos(dL/60))/D,360);
-  Object.assign(R,{a,b,Rl,Dl,Do,Ri});
-  if(DS.mode==='ab'){R.res.push(['Rumbo loxodrómico (directo)',rumbo(Rl),css('--est')],['Distancia loxodrómica',f1(Dl)+' millas',css('--est')],
-      ['Con la latitud media',rumbo(Rlm)+' · '+f1(Dlm)+' millas'],['Rumbo inicial ortodrómico',rumbo(Ri),css('--mag')],['Distancia ortodrómica',f1(Do)+' millas',css('--mag')],['Ahorro de la ortodrómica',f1(Dl-Do)+' millas']);
-    R.calc='<p class="fm">Δl = '+f1(dl)+'′ · ΔL = '+f1(dL)+'′</p><p class="fm">Diferencia de latitudes aumentadas Δφ = '+f1(dpsi)+'′</p><p>R = arctg (ΔL / Δφ) = '+rumbo(Rl)+'</p><p>D = Δl / cos R = '+f1(Dl)+' millas</p>'+
-      '<p class="fm">Con la latitud media ('+latS(lm)+'): A = ΔL · cos lm = '+f1(dL*cos(lm))+' millas → R = '+rumbo(Rlm)+', D = '+f1(Dlm)+'</p>'+
-      '<p class="fm">Ortodrómica: cos D = sen lA · sen lB + cos lA · cos lB · cos ΔL</p><p class="r">D = '+f1(Do)+' millas · Ri = '+rumbo(Ri)+'</p>'}
-  return R}
+// rumbo circular («237») o cuadrantal («S 57 W», «N38ºE»)
+function parseRumbo(v){const s=String(v==null?'':v).toUpperCase().replace(/[°º\s]/g,'').replace(',','.');
+  const m=s.match(/^([NS])(\d+(?:\.\d+)?)([EW])$/);if(m){const a=+m[2];return m[1]==='N'?(m[3]==='E'?a:360-a):(m[3]==='E'?180-a:180+a)}
+  const n=num(s);return isFinite(n)?mod(n,360):NaN}
+const cuad=r=>{r=Math.round(mod(r,360)*10)/10;const ns=r<=90||r>=270?'N':'S',ew=r<=180?'E':'W',a=ns==='N'?(r<=90?r:360-r):(r<=180?180-r:r-180);
+  return ns+' '+f1(a).replace(/,0$/,'')+'° '+ew};
+const rumboC=r=>rumbo(r)+' (= '+cuad(r)+')';
+const mins=x=>f1(Math.abs(x))+'′ '; 
+function calcD(){const a=DS.a,R={res:[],calc:'',pts:[a]};let c='';
+  if(DS.mode==='estima'){let P=a,dt=0,n=0;
+    DS.legs.forEach((L,i)=>{const r=parseRumbo(L.r),d=num(L.d);if(!isFinite(r)||!(d>0))return;n++;
+      const dl=d*cos(r),A=d*sin(r),lat=P.lat+dl/60,lm=(P.lat+lat)/2,dL=A/cos(lm),Q={lat,lon:P.lon+dL/60};
+      c+='<p class="fm">Tramo '+(i+1)+': R = '+rumboC(r)+' · D = '+f1(d)+' millas</p>'+
+        '<p class="fm">Δl = D · cos R = '+mins(dl)+(dl>=0?'N':'S')+' · A = D · sen R = '+f1(Math.abs(A))+' millas '+(A>=0?'E':'W')+'</p>'+
+        '<p class="fm">l llegada = '+latS(lat)+' · lm = '+latS(lm)+' · ΔL = A / cos lm = '+mins(dL)+(dL>=0?'E':'W')+'</p>'+
+        '<p>Llegada del tramo: '+latS(Q.lat)+' · '+lonS(Q.lon)+'</p>';
+      R.pts.push(Q);P=Q;dt+=d});
+    if(!n){R.calc='<p class="fm">Escribe al menos un rumbo y una distancia.</p>';return R}
+    R.b=P;R.res.push(['Situación de llegada',latS(P.lat)+'<br>'+lonS(P.lon),css('--fix')]);
+    if(n>1){const x=rd(a,P);R.res.push(['Rumbo y distancia directos (salida → llegada)',rumbo(x.R)+' · '+f1(x.d)+' millas'],['Distancia navegada',f1(dt)+' millas'])}
+    R.calc=c+'<p class="r">Llegada: '+latS(P.lat)+' · '+lonS(P.lon)+'</p>';return R}
+  const b=DS.b;R.b=b;R.pts.push(b);
+  const x=rd(a,b);
+  R.res.push(['Rumbo directo (loxodrómico)',rumbo(x.R)+'<br>'+cuad(x.R),css('--est')],['Distancia directa',f1(x.d)+' millas',css('--est')],
+    ['Diferencia de latitud',mins(x.dl)+(x.dl>=0?'N':'S')],['Diferencia de longitud',mins(x.dL)+(x.dL>=0?'E':'W')]);
+  c='<p class="fm">Δl = '+mins(x.dl)+(x.dl>=0?'N':'S')+' · ΔL = '+mins(x.dL)+(x.dL>=0?'E':'W')+'</p>'+
+    '<p class="fm">Latitud media lm = '+latS(x.lm)+'</p><p class="fm">Apartamiento A = ΔL · cos lm = '+f1(Math.abs(x.ap))+' millas</p>'+
+    '<p>tg R = A / Δl → R = '+rumboC(x.R)+'</p><p class="r">D = √(Δl² + A²) = '+f1(x.d)+' millas</p>';
+  // velocidad, corriente y hora de llegada (opcional)
+  const vb=num(DS.v),rc=parseRumbo(DS.rc),ic=num(DS.ic);
+  if(vb>0){let ve=vb,rv=x.R;
+    if(isFinite(rc)&&ic>0){const d=u(x.R),cv={x:ic*sin(rc),y:ic*cos(rc)},uc=d.x*cv.x+d.y*cv.y,disc=uc*uc-ic*ic+vb*vb;
+      if(disc<0){c+='<p class="w">Con esa corriente no se puede mantener ese rumbo efectivo.</p>';R.calc=c;return R}
+      ve=uc+Math.sqrt(disc);rv=mod(Math.atan2(d.x*ve-cv.x,d.y*ve-cv.y)/D,360);
+      c+='<p class="fm">Corriente '+rumbo(rc)+' · '+f1(ic)+' kn. El rumbo efectivo es el directo: Re = '+rumboC(x.R)+'</p><p class="fm">Triángulo de velocidades: Rv = '+rumboC(rv)+' · Ve = '+f2(ve)+' kn</p>';
+      R.res.push(['Rumbo verdadero a gobernar',rumbo(rv)+'<br>'+cuad(rv),css('--mag')],['Velocidad efectiva',f2(ve)+' nudos',css('--cur')])}
+    const t=x.d/ve;R.res.push(['Tiempo',durS(t)]);c+='<p class="fm">t = D / V'+(ve!==vb?'e':'')+' = '+f1(x.d)+' / '+f2(ve)+' = '+durS(t)+'</p>';
+    const hs=parseH(DS.hs);if(isFinite(hs)){const dias=Math.floor((hs+t)/24);R.res.push(['Hora de llegada',hm(hs+t)+(dias?' (+'+dias+' d)':'')])}}
+  R.calc=c;return R}
 function drawD(R){
   const cv=$('d-cv'),view=$('d-view'),W=view.clientWidth,H=view.clientHeight;if(!W||!H)return;
   const dpr=Math.min(window.devicePixelRatio||1,2);cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
-  const C={sea:css('--sea'),ink:css('--chartink'),grid:css('--grid'),mag:css('--mag'),est:css('--est'),fix:css('--fix')};
-  g.fillStyle=C.sea;g.fillRect(0,0,W,H);if(!R.a||!R.b)return;
-  const a=R.a,b=R.b,top=40;
-  const N=60;const gc=[];const A3=[cos(a.lat)*cos(a.lon),cos(a.lat)*sin(a.lon),sin(a.lat)],B3=[cos(b.lat)*cos(b.lon),cos(b.lat)*sin(b.lon),sin(b.lat)];
-  const w=Math.acos(cl(A3[0]*B3[0]+A3[1]*B3[1]+A3[2]*B3[2],-1,1));
-  for(let i=0;i<=N;i++){const t=i/N;let v;if(w<1e-9)v=A3;else{const s1=Math.sin((1-t)*w)/Math.sin(w),s2=Math.sin(t*w)/Math.sin(w);v=[A3[0]*s1+B3[0]*s2,A3[1]*s1+B3[1]*s2,A3[2]*s1+B3[2]*s2]}
-    gc.push({lat:Math.atan2(v[2],Math.hypot(v[0],v[1]))/D,lon:Math.atan2(v[1],v[0])/D})}
-  const lats=gc.map(p=>p.lat),lons=gc.map(p=>p.lon);let la0=Math.min(...lats),la1=Math.max(...lats),lo0=Math.min(...lons),lo1=Math.max(...lons);
+  const C={sea:css('--sea'),ink:css('--chartink'),grid:css('--grid'),est:css('--est'),fix:css('--fix')};
+  g.fillStyle=C.sea;g.fillRect(0,0,W,H);const P=R.pts||[];if(P.length<2)return;
+  const top=40,lats=P.map(p=>p.lat),lons=P.map(p=>p.lon);let la0=Math.min(...lats),la1=Math.max(...lats),lo0=Math.min(...lons),lo1=Math.max(...lons);
   const padLa=Math.max(.3,(la1-la0)*.18),padLo=Math.max(.3,(lo1-lo0)*.18);la0-=padLa;la1+=padLa;lo0-=padLo;lo1+=padLo;
-  const m0=merc(la0),m1=merc(la1),sx=(W-60)/(lo1-lo0),sy=(H-top-40)/(m1-m0),s=Math.min(sx,sy);
-  const cxo=(W-(lo1-lo0)*s)/2,cyo=top+(H-top-30-(m1-m0)*s)/2;
-  const px=p=>[cxo+(p.lon-lo0)*s,cyo+(m1-merc(p.lat))*s];
-  // retícula con pasos razonables
+  const m0=merc(la0),m1=merc(la1),s=Math.min((W-60)/(lo1-lo0),(H-top-40)/(m1-m0));
+  const cxo=(W-(lo1-lo0)*s)/2,cyo=top+(H-top-30-(m1-m0)*s)/2,px=p=>[cxo+(p.lon-lo0)*s,cyo+(m1-merc(p.lat))*s];
   const span=Math.max(lo1-lo0,la1-la0),st=[.25,.5,1,2,5,10,20].find(v=>span/v<=8)||30;
   g.strokeStyle=C.grid;g.lineWidth=.7;g.font='500 10.5px "IBM Plex Mono",monospace';g.fillStyle=C.ink;
   for(let lo=Math.ceil(lo0/st)*st;lo<=lo1;lo+=st){const x=px({lat:la0,lon:lo})[0];g.beginPath();g.moveTo(x,cyo);g.lineTo(x,cyo+(m1-m0)*s);g.stroke();g.textAlign='center';g.textBaseline='top';g.fillText(lonS(lo).replace(/,0′/,'′'),x,cyo+(m1-m0)*s+4)}
   for(let la=Math.ceil(la0/st)*st;la<=la1;la+=st){const y=px({lat:la,lon:lo0})[1];g.beginPath();g.moveTo(cxo,y);g.lineTo(cxo+(lo1-lo0)*s,y);g.stroke();g.textAlign='left';g.textBaseline='bottom';g.fillText(latS(la).replace(/,0′/,'′'),cxo+3,y-2)}
-  g.strokeStyle=C.mag;g.lineWidth=2.4;g.beginPath();gc.forEach((p,i)=>{const q=px(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.stroke();
-  const A=px(a),B=px(b);g.strokeStyle=C.est;g.lineWidth=2.4;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke();g.fillStyle=C.est;arrow(g,A,B,10);
-  [[A,'A'],[B,'B']].forEach(([q,t])=>{g.fillStyle=C.fix;g.beginPath();g.arc(q[0],q[1],5,0,7);g.fill();g.font='700 13px "IBM Plex Sans",sans-serif';g.textAlign='left';g.textBaseline='bottom';halo(g,t,q[0]+8,q[1]-6,C.fix,C.sea)});
+  g.strokeStyle=C.est;g.fillStyle=C.est;g.lineWidth=2.4;
+  for(let i=1;i<P.length;i++){const A=px(P[i-1]),B=px(P[i]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke();arrow(g,A,B,10)}
+  P.forEach((p,i)=>{const q=px(p),t=i===0?'Salida':i===P.length-1?'Llegada':String(i);g.fillStyle=C.fix;g.beginPath();g.arc(q[0],q[1],i===0||i===P.length-1?5:3.5,0,7);g.fill();
+    g.font='700 12px "IBM Plex Sans",sans-serif';g.textAlign='left';g.textBaseline='bottom';halo(g,t,q[0]+8,q[1]-6,C.fix,C.sea)});
 }
 
 /* ---------------- Refresco, pestañas y eventos ---------------- */
@@ -681,7 +697,9 @@ $('m-mode').addEventListener('change',e=>{MS.mode=e.target.value;refresh()});$('
 [['a-dms','dms'],['a-vas','vas']].forEach(([id,k])=>{const el=$(id);el.value=AS[k];el.addEventListener('change',()=>{AS[k]=+el.value;refresh()})});
 // derrotas (solo PY)
 if($('tab-derrota')){coordUI('d-a',DS.a);coordUI('d-b',DS.b);
-  [['d-r','r'],['d-dist','dist']].forEach(([id,k])=>{const el=$(id);el.value=DS[k];el.addEventListener('input',()=>{DS[k]=el.value;refresh()})});
+  [['d-v','v'],['d-rc','rc'],['d-ic','ic'],['d-hs','hs']].forEach(([id,k])=>{const el=$(id);el.value=DS[k];el.addEventListener('input',()=>{DS[k]=el.value;refresh()})});
+  $('d-legs').innerHTML=DS.legs.map((L,i)=>'<div class="row" data-l="'+i+'"><i>Tramo '+(i+1)+': R</i><input data-k="r" type="text" style="width:96px" value="'+L.r+'" aria-label="Rumbo del tramo '+(i+1)+'" placeholder="237"><i>·</i><input data-k="d" class="n" type="text" inputmode="decimal" value="'+L.d+'" aria-label="Distancia del tramo '+(i+1)+'"><i>millas</i></div>').join('');
+  $('d-legs').addEventListener('input',e=>{const r=e.target.closest('[data-l]'),k=e.target.dataset.k;if(r&&k){DS.legs[+r.dataset.l][k]=e.target.value;refresh()}});
   $('d-mode').addEventListener('change',e=>{DS.mode=e.target.value;refresh()})}
 ['k-view','m-view','a-view','d-view'].forEach(id=>{if($(id))new ResizeObserver(refresh).observe($(id))});
 if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',refresh);
